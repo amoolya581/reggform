@@ -1,0 +1,14 @@
+version: '3'
+
+services:
+  random_numbers:
+    build: .
+    container_name: random_numbers_container
+    command: python random_numbers.py
+
+  guess_number:
+    build: .
+    container_name: guess_number_container
+    command: python guess_number.py
+    stdin_open: true
+    tty: true

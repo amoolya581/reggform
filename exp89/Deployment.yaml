@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eventregistration
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: eventregistration
+  template:
+    metadata:
+      labels:
+        app: eventregistration
+    spec:
+      containers:
+      - name: eventregistration-container
+        image: lasinkarsukrutha31/eventreg:latest
+        ports:
+        - containerPort: 80

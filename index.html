@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Event Registration</title>
+  <style>
+    :root{--bg:#f7f8fb;--card:#fff;--accent:#2563eb;--muted:#6b7280}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);margin:0;padding:24px;display:flex;align-items:center;justify-content:center;min-height:100vh}
+    .card{background:var(--card);max-width:520px;width:100%;padding:20px;border-radius:12px;box-shadow:0 6px 20px rgba(20,25,40,0.08)}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:13px;margin-bottom:6px;color:#111827}
+    input[type="text"], input[type="email"], input[type="tel"], select, textarea {
+      width:100%;padding:10px;border:1px solid #e6e9ef;border-radius:8px;font-size:14px;background:#fff;
+    }
+    textarea{min-height:90px;resize:vertical}
+    .full{grid-column:1/-1}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+    button{background:var(--accent);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer}
+    button.secondary{background:#eef2ff;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+    .note{font-size:13px;color:var(--muted);margin-top:10px}
+    .error{color:#b91c1c;font-size:13px;margin-top:8px}
+    .success{color:#065f46;font-size:14px;margin-top:8px}
+    @media (max-width:520px){ .grid{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <form id="regForm" class="card" autocomplete="off">
+    <h1>Event Registration</h1>
+    <p class="lead">Register for the event — we'll email the confirmation.</p>
+
+    <div class="grid">
+      <div>
+        <label for="firstName">First name *</label>
+        <input id="firstName" name="firstName" type="text" required />
+      </div>
+
+      <div>
+        <label for="lastName">Last name</label>
+        <input id="lastName" name="lastName" type="text" />
+      </div>
+
+      <div>
+        <label for="email">Email *</label>
+        <input id="email" name="email" type="email" required />
+      </div>
+
+      <div>
+        <label for="phone">Phone</label>
+        <input id="phone" name="phone" type="tel" placeholder="+91xxxxxxxxxx" />
+      </div>
+
+      <div class="full">
+        <label for="event">Choose event *</label>
+        <select id="event" name="event" required>
+          <option value="">-- Select an event --</option>
+          <option>Intro to Python — 19 Nov 2025</option>
+          <option>Web Design Workshop — 26 Nov 2025</option>
+          <option>Startup Pitch Night — 03 Dec 2025</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="tickets">Tickets</label>
+        <select id="tickets" name="tickets">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="role">Attendee type</label>
+        <select id="role" name="role">
+          <option>General</option>
+          <option>Student</option>
+          <option>Speaker</option>
+          <option>Volunteer</option>
+        </select>
+      </div>
+
+      <div class="full">
+        <label for="notes">Notes or requirements</label>
+        <textarea id="notes" name="notes" placeholder="Dietary preferences, accessibility needs..."></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="secondary" id="resetBtn">Reset</button>
+      <button type="submit" id="submitBtn">Register</button>
+    </div>
+
+    <div id="status" aria-live="polite"></div>
+    <p class="note">Fields marked * are required. Your data will be used for event administration only.</p>
+  </form>
+
+  <script>
+    const form = document.getElementById('regForm');
+    const status = document.getElementById('status');
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      form.reset();
+      status.textContent = '';
+      status.className = '';
+    });
+
+    function validateEmail(email){
+      // conservative email regex
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = '';
+      status.className = '';
+
+      const data = {
+        firstName: form.firstName.value.trim(),
+        lastName: form.lastName.value.trim(),
+        email: form.email.value.trim(),
+        phone: form.phone.value.trim(),
+        event: form.event.value,
+        tickets: form.tickets.value,
+        role: form.role.value,
+        notes: form.notes.value.trim(),
+        submittedAt: new Date().toISOString()
+      };
+
+      // basic validation
+      if (!data.firstName) { status.textContent = 'First name is required.'; status.className='error'; return; }
+      if (!data.email || !validateEmail(data.email)) { status.textContent = 'Please provide a valid email.'; status.className='error'; return; }
+      if (!data.event) { status.textContent = 'Please select an event.'; status.className='error'; return; }
+
+      // disable submit while sending
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending...';
+
+      try {
+        const resp = await fetch('/register', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(data)
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(text || 'Server error');
+        }
+
+        const json = await resp.json();
+        status.textContent = json.message || 'Registration received. Thank you!';
+        status.className = 'success';
+        form.reset();
+      } catch (err) {
+        status.textContent = 'Failed to register: ' + (err.message || err);
+        status.className = 'error';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Register';
+      }
+    });
+  </script>
+</body>
+</html>
